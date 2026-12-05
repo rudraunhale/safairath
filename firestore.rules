@@ -1,0 +1,192 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'rudra.p.unhale@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Health-check document used by startup testConnection()
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Validation helper for UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'language', 'selectedStopId',
+          'voiceAlerts', 'alertSpeed', 'alertThresholdMin', 'darkMode',
+          'textSize', 'highContrast', 'readableFont', 'reduceMotion',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'language', 'selectedStopId',
+          'voiceAlerts', 'alertSpeed', 'alertThresholdMin', 'darkMode',
+          'textSize', 'highContrast', 'readableFont', 'reduceMotion',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() <= 160
+        && data.role in ['citizen', 'driver']
+        && data.language in ['mr', 'hi', 'en']
+        && data.selectedStopId is string && isValidId(data.selectedStopId) && data.selectedStopId.size() <= 64
+        && data.voiceAlerts is bool
+        && data.alertSpeed in ['slow', 'normal']
+        && data.alertThresholdMin is int && data.alertThresholdMin in [5, 10, 15]
+        && data.darkMode is bool
+        && data.textSize in ['normal', 'large', 'xlarge']
+        && data.highContrast is bool
+        && data.readableFont is bool
+        && data.reduceMotion is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'role', 'language', 'selectedStopId',
+          'voiceAlerts', 'alertSpeed', 'alertThresholdMin', 'darkMode',
+          'textSize', 'highContrast', 'readableFont', 'reduceMotion', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Validation helper for WasteBin
+    function isValidWasteBin(data, binId) {
+      return data.keys().hasAll(['id', 'name', 'area', 'type', 'lat', 'lng', 'landmark', 'hours'])
+        && data.keys().hasOnly(['id', 'name', 'area', 'type', 'lat', 'lng', 'landmark', 'hours'])
+        && data.id is string && data.id == binId && isValidId(data.id) && data.id.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.area is string && data.area.size() >= 1 && data.area.size() <= 120
+        && data.type in ['general', 'e-waste', 'dry', 'wet']
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.landmark is string && data.landmark.size() >= 1 && data.landmark.size() <= 160
+        && data.hours is string && data.hours.size() >= 1 && data.hours.size() <= 80;
+    }
+
+    match /bins/{binId} {
+      allow get: if isValidId(binId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(binId) && isValidWasteBin(incoming(), binId);
+      allow update: if isAdmin() && isValidId(binId) && isValidWasteBin(incoming(), binId);
+      allow delete: if isAdmin() && isValidId(binId);
+    }
+
+    // Validation helper for DumpingReport
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'reporterUid', 'reporterName', 'area', 'description',
+          'category', 'lat', 'lng', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reporterUid', 'reporterName', 'area', 'description',
+          'category', 'lat', 'lng', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.reporterUid is string && isValidId(data.reporterUid)
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80
+        && data.area is string && data.area.size() >= 2 && data.area.size() <= 120
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 600
+        && data.category in ['mixed_dump', 'construction', 'ewaste', 'blocked_drain', 'overflowing_bin']
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.status in ['pending', 'in_progress', 'resolved']
+        && data.adminNote is string && data.adminNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterUid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().reporterUid == request.auth.uid || isAdmin());
+    }
+
+    // Validation helper for Initiatives cache
+    function isValidInitiativeCache(data, langId) {
+      return data.keys().hasAll(['lang', 'fetchedAt', 'disclaimer', 'items'])
+        && data.keys().hasOnly(['lang', 'fetchedAt', 'disclaimer', 'items'])
+        && data.lang is string && data.lang == langId && data.lang in ['mr', 'hi', 'en']
+        && data.fetchedAt is number
+        && data.disclaimer is string && data.disclaimer.size() <= 300
+        && data.items is list && data.items.size() <= 10
+        && (data.items.size() == 0 || data.items[0] is map);
+    }
+
+    match /initiatives/{langId} {
+      allow get: if langId in ['mr', 'hi', 'en'];
+      allow list: if true;
+      allow create, update: if isAdmin() && langId in ['mr', 'hi', 'en'] && isValidInitiativeCache(incoming(), langId);
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+  }
+}

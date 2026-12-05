@@ -1,0 +1,6 @@
+{
+  "name": "Safai Rath (सफ़ाई रथ)",
+  "description": "Live waste-collection-van tracker, nearest bin finder, and civic waste assistant for Pune neighborhoods.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

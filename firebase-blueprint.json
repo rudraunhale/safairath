@@ -1,0 +1,242 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Citizen or driver user profile and accessibility/alert preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["citizen", "driver"],
+          "description": "Active operational mode"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["mr", "hi", "en"],
+          "description": "Preferred UI language"
+        },
+        "selectedStopId": {
+          "type": "string",
+          "description": "Selected Pune collection stop ID",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voiceAlerts": {
+          "type": "boolean"
+        },
+        "alertSpeed": {
+          "type": "string",
+          "enum": ["slow", "normal"]
+        },
+        "alertThresholdMin": {
+          "type": "integer"
+        },
+        "darkMode": {
+          "type": "boolean"
+        },
+        "textSize": {
+          "type": "string",
+          "enum": ["normal", "large", "xlarge"]
+        },
+        "highContrast": {
+          "type": "boolean"
+        },
+        "readableFont": {
+          "type": "boolean"
+        },
+        "reduceMotion": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "language",
+        "selectedStopId",
+        "voiceAlerts",
+        "alertSpeed",
+        "alertThresholdMin",
+        "darkMode",
+        "textSize",
+        "highContrast",
+        "readableFont",
+        "reduceMotion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WasteBin": {
+      "title": "WasteBin",
+      "description": "Seeded public waste and recycling bin locations across Pune.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "area": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "type": {
+          "type": "string",
+          "enum": ["general", "e-waste", "dry", "wet"]
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "landmark": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "hours": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "required": ["id", "name", "area", "type", "lat", "lng", "landmark", "hours"]
+    },
+    "DumpingReport": {
+      "title": "DumpingReport",
+      "description": "Citizen-submitted illegal waste dumping report for ward review.",
+      "type": "object",
+      "properties": {
+        "reporterUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "enum": ["mixed_dump", "construction", "ewaste", "blocked_drain", "overflowing_bin"]
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "resolved"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reporterUid",
+        "reporterName",
+        "area",
+        "description",
+        "category",
+        "lat",
+        "lng",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InitiativeCache": {
+      "title": "InitiativeCache",
+      "description": "Cached Pune & Maharashtra civic waste initiatives per language.",
+      "type": "object",
+      "properties": {
+        "lang": {
+          "type": "string",
+          "enum": ["mr", "hi", "en"]
+        },
+        "fetchedAt": {
+          "type": "number"
+        },
+        "disclaimer": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "itemsCount": {
+          "type": "integer"
+        }
+      },
+      "required": ["lang", "fetchedAt", "disclaimer", "itemsCount"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and notification/accessibility preferences isolated per owner."
+    },
+    "/bins/{binId}": {
+      "schema": { "$ref": "#/entities/WasteBin" },
+      "description": "Public Pune waste bin directory (general, e-waste, dry, wet)."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/DumpingReport" },
+      "description": "Citizen illegal dumping reports readable by reporter or Ward Admin, updatable only by Ward Admin."
+    },
+    "/initiatives/{langId}": {
+      "schema": { "$ref": "#/entities/InitiativeCache" },
+      "description": "Cached government initiatives per language (mr, hi, en)."
+    }
+  }
+}
